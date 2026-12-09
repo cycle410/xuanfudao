@@ -1258,3 +1258,110 @@ impl App {
         }
     }
 }
+
+// ================= 生日 / 阅读 =================
+
+/// 时间戳转成「3 小时前」这类短语，供阅读页的「上次打开」使用。
+fn ago(ts: i64) -> String {
+    let d = (chrono::Local::now().timestamp() - ts).max(0);
+    if d < 60 {
+        "刚刚".to_string()
+    } else if d < 3_600 {
+        format!("{} 分钟前", d / 60)
+    } else if d < 86_400 {
+        format!("{} 小时前", d / 3_600)
+    } else {
+        format!("{} 天前", d / 86_400)
+    }
+}
+impl App {
+    /// 生日页：出生天数、周岁、生日倒计时与折算。
+    pub(crate) fn page_birthday(&mut self, c: &Card) {
+        c.text(15.0, 25.0, "出生时长", size::TITLE, W::Bold, theme::WHITE, H::Left);
+        let hit = c.hit(0.0, 32.0, 419.0, 160.0, "birthday-open");
+
+        match crate::birthday::summary(&self.settings.birthday) {
+            None => {
+                c.text(209.5, 92.0, "点击设置生日", size::BODY + 3.0, W::Semibold, theme::GRAY, H::Center);
+                c.text(209.5, 114.0, "设置后显示出生天数与生日倒计时", size::SMALL, W::Regular, theme::DIM, H::Center);
+            }
+            Some(s) => {
+                // 左列：出生天数与周岁
+                c.text(105.0, 56.0, "出生至今", size::SMALL, W::Regular, theme::GRAY, H::Center);
+                c.text(105.0, 92.0, &s.days_total.to_string(), size::HERO, W::Bold, theme::WHITE, H::Center);
+                c.text(105.0, 110.0, &format!("天 · {} 岁", s.years), size::SMALL, W::Regular, theme::GRAY, H::Center);
+
+                c.fill(209.5, 50.0, 1.0, 74.0, 0.5, Color32::from_rgb(46, 46, 50));
+
+                // 右列：生日倒计时
+                c.text(300.0, 56.0, if s.is_today { "今天生日" } else { "距生日" }, size::SMALL, W::Regular, theme::GRAY, H::Center);
+                c.text(300.0, 92.0, &s.next_days.to_string(), size::HERO, W::Bold, theme::SOFT_GREEN, H::Center);
+                c.text(300.0, 110.0,
+                    &format!("天 {:02}:{:02}:{:02}", s.next_hours, s.next_minutes, s.next_seconds),
+                    size::SMALL, W::Regular, theme::GRAY, H::Center);
+
+                // 折算：周 / 小时 / 分钟
+                for (x, label, value) in [(80.0, "周", s.weeks), (209.5, "小时", s.hours), (339.0, "分钟", s.minutes)] {
+                    c.text(x, 144.0, &value.to_string(), size::TITLE, W::Semibold, theme::WHITE, H::Center);
+                    c.text(x, 158.0, label, size::SMALL, W::Regular, theme::DIM, H::Center);
+                }
+
+                // 折合：出生至今拆成年/月/周/天/时/分/秒；为 0 的单位不显示，读数更干净
+                let mut parts: Vec<String> = Vec::new();
+                if s.fold_years > 0 { parts.push(format!("{} 年", s.fold_years)); }
+                if s.fold_months > 0 { parts.push(format!("{} 个月", s.fold_months)); }
+                if s.fold_weeks > 0 { parts.push(format!("{} 周", s.fold_weeks)); }
+                if s.fold_days > 0 { parts.push(format!("{} 天", s.fold_days)); }
+                parts.push(format!("{} 小时", s.fold_hours));
+                parts.push(format!("{} 分钟", s.fold_minutes));
+                parts.push(format!("{} 秒", s.fold_seconds));
+                let fold = format!("折合：{}", parts.join(" "));
+                c.text(209.5, 180.0, &c.fit(&fold, size::SMALL, W::Regular, 390.0), size::SMALL, W::Regular, theme::GRAY, H::Center);
+            }
+        }
+
+        if hit.clicked() {
+            self.open_settings_category(13);
+        }
+    }
+
+    /// 阅读页：一行入口；点开用浏览器应用窗口全屏阅读。
+    pub(crate) fn page_reader(&mut self, c: &Card) {
+        c.text(15.0, 25.0, "阅读", size::TITLE, W::Bold, theme::WHITE, H::Left);
+        let hit = c.hit(0.0, 32.0, 419.0, 112.0, "reader-open");
+        let available = crate::reader::available(&self.settings.reader_html);
+
+        if available {
+            c.text(209.5, 62.0, "点击展开全屏阅读", size::BODY + 4.0, W::Semibold, theme::WHITE, H::Center);
+            let path = crate::reader::html_path(&self.settings.reader_html);
+            let name = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+            c.text(209.5, 82.0, &c.fit(&name, size::SMALL, W::Regular, 340.0), size::SMALL, W::Regular, theme::GRAY, H::Center);
+            let last = if self.settings.reader_last > 0 {
+                format!("上次打开 · {}", ago(self.settings.reader_last))
+            } else {
+                "还没打开过".to_string()
+            };
+            c.text(209.5, 102.0, &last, size::SMALL, W::Regular, theme::GRAY, H::Center);
+            // Edge/Chrome 的 --app 窗口里 Esc 不关窗，实际是 Alt+F4
+            c.text(209.5, 122.0, "应用窗口打开 · Alt+F4 退出",
+                size::SMALL, W::Regular, theme::DIM, H::Center);
+        } else {
+            c.text(209.5, 68.0, "找不到阅读器 HTML", size::BODY + 3.0, W::Semibold, theme::GRAY, H::Center);
+            c.text(209.5, 90.0, "点击设置阅读器路径", size::SMALL, W::Regular, theme::DIM, H::Center);
+        }
+
+        if hit.clicked() {
+            if available {
+                match crate::reader::open(&self.settings.reader_html) {
+                    Ok(()) => {
+                        self.settings.reader_last = chrono::Local::now().timestamp();
+                        self.settings.save();
+                    }
+                    Err(err) => self.show_toast(err),
+                }
+            } else {
+                self.open_settings_category(14);
+            }
+        }
+    }
+}

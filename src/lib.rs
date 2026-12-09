@@ -6,6 +6,8 @@
 //! - `native` / `tray`：仅 Windows 的窗口区域、命中穿透与托盘
 
 pub mod display_layout;
+mod birthday;
+mod reader;
 mod mail_privacy;
 pub mod poll_clock;
 pub mod resources;

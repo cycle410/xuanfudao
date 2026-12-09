@@ -687,7 +687,7 @@ mod tests {
 
     #[test]
     fn settings_groups_keep_every_page_reachable() {
-        let groups = ["常规", "音乐与歌词", "专注与饮水", "专注与饮水", "待办与置物", "待办与置物", "通知、邮箱与日程", "通知、邮箱与日程", "通知、邮箱与日程", "关于", "页面管理", "AI 额度", "天气"];
+        let groups = ["常规", "音乐与歌词", "专注与饮水", "专注与饮水", "待办与置物", "待办与置物", "通知、邮箱与日程", "通知、邮箱与日程", "通知、邮箱与日程", "关于", "页面管理", "AI 额度", "天气", "生日与阅读", "生日与阅读"];
         for (tab, expected) in groups.iter().enumerate() {
             let matches: Vec<_> = SETTINGS_GROUPS.iter().filter(|(_,start,end)| (*start..=*end).contains(&tab)).collect();
             assert_eq!(matches.len(), 1, "页面 {tab} 必须且只能属于一个分组");
@@ -1088,7 +1088,7 @@ pub(crate) fn settings_card(ui:&mut egui::Ui,add:impl FnOnce(&mut egui::Ui)) {
 /// 设置分页对应的功能模块（页面序号）；常规、通知、关于、页面管理不属于任何模块。
 pub(crate) fn settings_tab_module(tab:usize)->Option<usize>{
     use crate::app::*;
-    match tab {1=>Some(MUSIC_PAGE),2=>Some(FOCUS_PAGE),3=>Some(WATER_PAGE),4=>Some(TODO_PAGE),5=>Some(SHELF_PAGE),7=>Some(MAIL_PAGE),8=>Some(CALENDAR_PAGE),11=>Some(QUOTA_PAGE),12=>Some(WEATHER_PAGE),_=>None}
+    match tab {1=>Some(MUSIC_PAGE),2=>Some(FOCUS_PAGE),3=>Some(WATER_PAGE),4=>Some(TODO_PAGE),5=>Some(SHELF_PAGE),7=>Some(MAIL_PAGE),8=>Some(CALENDAR_PAGE),11=>Some(QUOTA_PAGE),12=>Some(WEATHER_PAGE),13=>Some(BIRTHDAY_PAGE),14=>Some(READER_PAGE),_=>None}
 }
 
 pub(crate) fn settings_label(ui:&mut egui::Ui,text:&str){
@@ -1160,9 +1160,10 @@ fn setting_choices(ui:&mut egui::Ui,title:&str,value:&mut u32,values:[u32;3],uni
     let options:Vec<(u32,&str)>=values.iter().zip(labels.iter()).map(|(v,l)|(*v,l.as_str())).collect();
     settings_control_row_right(ui,title,|ui|{settings_segmented(ui,value,&options,62.0);});
 }
-const SETTINGS_GROUPS: [(&str,usize,usize);9] = [
+const SETTINGS_GROUPS: [(&str,usize,usize);10] = [
     ("常规",0,0), ("页面管理",10,10), ("音乐与歌词",1,1), ("专注与饮水",2,3),
-    ("待办与置物",4,5), ("通知、邮箱与日程",6,8), ("AI 额度",11,11), ("天气",12,12), ("关于",9,9),
+    ("待办与置物",4,5), ("通知、邮箱与日程",6,8), ("AI 额度",11,11), ("天气",12,12),
+    ("生日与阅读",13,14), ("关于",9,9),
 ];
 
 impl App {
@@ -1245,8 +1246,8 @@ impl App {
                     }
                 }
                 ui.visuals_mut().selection.bg_fill=settings_color(ctx,Color32::from_rgb(45,105,165),Color32::from_rgb(209,226,248));
-                let titles=["常规","音乐与歌词","专注","健康提醒","待办","置物","通知","邮箱","日程","关于","页面管理","AI 额度","天气"];
-                ui.label(egui::RichText::new(titles[self.settings_tab.min(12)]).size(18.0).strong().color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
+                let titles=["常规","音乐与歌词","专注","健康提醒","待办","置物","通知","邮箱","日程","关于","页面管理","AI 额度","天气","生日","阅读"];
+                ui.label(egui::RichText::new(titles[self.settings_tab.min(14)]).size(18.0).strong().color(settings_color(ctx,Color32::WHITE,Color32::from_rgb(30,34,41))));
                 if let Some((_,start,end))=SETTINGS_GROUPS.iter().find(|(_,start,end)|(*start..=*end).contains(&self.settings_tab)) {
                     if start!=end {
                         ui.add_space(7.0);
@@ -1282,6 +1283,8 @@ impl App {
                         if !self.module_on(page) {ui.disable();}
                     }
                     match self.settings_tab {
+                    14=>self.reader_settings(ui),
+                    13=>self.birthday_settings(ui),
                     12=>self.weather_settings(ui),
                     11=>self.quota_settings(ui),
                     10=>{
@@ -1296,7 +1299,7 @@ impl App {
                         });
                         settings_label(ui,"功能页面");
                         settings_card(ui,|ui|{
-                            let descriptions=["播放控制与同步歌词","番茄钟与休息计时","喝水与久坐提醒","临时收纳文件位置","任务清单与到期提醒","邮件摘要与验证码","Agent 剩余额度和账号切换","月历、邮件邀请与工作日程","当地天气与七日预报"];
+                            let descriptions=["播放控制与同步歌词","番茄钟与休息计时","喝水与久坐提醒","临时收纳文件位置","任务清单与到期提醒","邮件摘要与验证码","Agent 剩余额度和账号切换","月历、邮件邀请与工作日程","当地天气与七日预报","出生时长与生日倒计时","一行显示阅读入口，点开全屏阅读"];
                             ui.label(egui::RichText::new("拖动左侧手柄调整顺序；关闭的功能不在后台运行，不同步也不提醒，已有数据保留。").size(11.5).color(settings_color(ctx,Color32::from_gray(180),Color32::from_gray(75))));
                             #[derive(Clone)]
                             struct PageDrag(usize);
@@ -1956,3 +1959,62 @@ impl App {
 
 
 
+
+// ================= 生日 / 阅读 的设置分页 =================
+impl App {
+    pub(crate) fn birthday_settings(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        ui.label(egui::RichText::new("填出生日期，岛上显示出生天数和生日倒计时；留空则显示「点击设置生日」。")
+            .size(12.0).color(settings_color(&ctx, Color32::from_gray(180), Color32::from_gray(75))));
+        settings_label(ui, "出生日期");
+        let mut text = self.settings.birthday.clone();
+        settings_card(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.add_sized([150.0, 26.0], egui::TextEdit::singleline(&mut text).hint_text("YYYY-MM-DD"));
+                ui.label(egui::RichText::new("例如 1999-08-16").size(11.5));
+            });
+        });
+        let filtered: String = text.chars().filter(|c| c.is_ascii_digit() || *c == '-').take(10).collect();
+        if filtered != self.settings.birthday {
+            self.settings.birthday = filtered;
+            self.settings.save();
+        }
+        ui.add_space(8.0);
+        if let Some(s) = crate::birthday::summary(&self.settings.birthday) {
+            ui.label(egui::RichText::new(format!("出生 {} 天 · {} 岁 · 距生日 {} 天", s.days_total, s.years, s.next_days)).size(12.0));
+        }
+    }
+
+    pub(crate) fn reader_settings(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        ui.label(egui::RichText::new("点岛上那行会启动 Edge/Chrome 的应用窗口（无地址栏）打开这个 HTML 文件。")
+            .size(12.0).color(settings_color(&ctx, Color32::from_gray(180), Color32::from_gray(75))));
+        settings_label(ui, "阅读器 HTML 路径");
+        let mut text = if self.settings.reader_html.trim().is_empty() {
+            crate::reader::DEFAULT_HTML.to_string()
+        } else {
+            self.settings.reader_html.clone()
+        };
+        settings_card(ui, |ui| {
+            ui.add_sized([ui.available_width(), 26.0], egui::TextEdit::singleline(&mut text));
+        });
+        let trimmed = text.trim().to_string();
+        if trimmed != self.settings.reader_html {
+            self.settings.reader_html = trimmed;
+            self.settings.save();
+        }
+        ui.add_space(8.0);
+        let path = crate::reader::html_path(&self.settings.reader_html);
+        let note = if crate::reader::available(&self.settings.reader_html) {
+            format!("已找到：{}", path.display())
+        } else {
+            format!("找不到文件：{}", path.display())
+        };
+        ui.label(egui::RichText::new(note).size(11.5));
+        if ui.button("现在打开试一次").clicked() {
+            if let Err(err) = crate::reader::open(&self.settings.reader_html) {
+                ui.label(egui::RichText::new(err).size(11.5).color(Color32::from_rgb(220, 80, 80)));
+            }
+        }
+    }
+}

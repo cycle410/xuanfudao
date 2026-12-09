@@ -37,8 +37,16 @@ pub const MAIL_PAGE: usize = 5;
 pub const QUOTA_PAGE: usize = 6;
 pub const CALENDAR_PAGE: usize = 7;
 pub const WEATHER_PAGE: usize = 8;
+/// 生日页：出生时长与生日倒计时。
+pub const BIRTHDAY_PAGE: usize = 9;
+/// 阅读页：一行显示最近在读的书，点开展开浏览器窗口。
+pub const READER_PAGE: usize = 10;
 pub(crate) const WEATHER_H: f32 = 232.0;
 pub(crate) const CALENDAR_H: f32 = 216.0;
+/// 生日页比普通页高一些，放得下"出生天数/倒计时/折算"三行数据。
+pub(crate) const BIRTHDAY_H: f32 = 196.0;
+/// 阅读页：标题 + 入口 + 上次打开时间 + 退出提示。
+pub(crate) const READER_H: f32 = 150.0;
 pub const BAR_W: f32 = 163.0; // 收起药丸宽
 pub const BAR_H: f32 = 30.0; // 收起药丸高
 pub(crate) const HUD_W: f32 = 260.0;
@@ -64,8 +72,8 @@ fn pill_shadow(painter:&egui::Painter,rect:Rect,radius:f32,strength:f32){
         painter.rect_filled(r,radius+grow*0.8,Color32::from_black_alpha((255.0*a*strength) as u8));
     }
 }
-pub(crate) const PAGE_NAMES: [&str; 9] = ["音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气"];
-pub(crate) const PAGE_SETTINGS_TABS: [usize; 9] = [1,2,3,5,4,7,11,8,12];
+pub(crate) const PAGE_NAMES: [&str; 11] = ["音乐", "专注", "健康", "置物架", "待办", "邮箱", "AI 额度", "日程", "天气", "生日", "阅读"];
+pub(crate) const PAGE_SETTINGS_TABS: [usize; 11] = [1,2,3,5,4,7,11,8,12,13,14];
 
 // ---------- 动效参数 ----------
 /// 悬停意图缓冲：光标停留这么久才真正展开（期间药丸轻微胀大作为反馈），防误触。
@@ -655,7 +663,7 @@ pub struct App {
     page_dir: f32,
     page_t0: f64,
     slide: Spring,
-    dots: [Spring; 9],
+    dots: [Spring; 11],
     wheel_delta: f32,
     wheel_at: f64,
     wheel_page_at: f64,
@@ -1672,7 +1680,7 @@ impl App {
     }
 
     pub(crate) fn expanded_height(&self)->f32 {
-        if self.page==CALENDAR_PAGE {CALENDAR_H}else if self.page==WEATHER_PAGE {WEATHER_H}else if self.page==6{176.0}else if self.page==5&&self.mail.open_uid.is_some(){236.0}else{PH}
+        if self.page==CALENDAR_PAGE {CALENDAR_H}else if self.page==WEATHER_PAGE {WEATHER_H}else if self.page==BIRTHDAY_PAGE {BIRTHDAY_H}else if self.page==READER_PAGE {READER_H}else if self.page==QUOTA_PAGE{176.0}else if self.page==MAIL_PAGE&&self.mail.open_uid.is_some(){236.0}else{PH}
     }
 
     // ---------------------------------------------------------------
@@ -2799,6 +2807,8 @@ impl App {
         let base = 25.0;
         let (a, b, col) = match page {
             0 | CALENDAR_PAGE => return,
+            // 生日页、阅读页自己在左上角画标题；否则会和「悬浮岛 设置」叠成一团。
+            BIRTHDAY_PAGE | READER_PAGE => return,
             1 => ("番茄", "专注", theme::RED_TOP),
             // 健康页的标题由页面自己画（「健康提醒」+ 喝水/久坐分段切换）。
             2 => return,
@@ -2820,7 +2830,8 @@ impl App {
     fn nav(&mut self, c: &Card) {
         let pages: Vec<_>=self.settings.page_order.iter().copied().filter(|page|self.settings.visible_pages[*page]).collect();
         if pages.len()<2 { return; }
-        let arrow_y=if self.page==6||self.page==8{88.0}else{68.0};
+        // 所有页面的左右切页箭头保持同一高度
+        let arrow_y=68.0;
         let l = c.hit(8.0, arrow_y-13.0, 26.0, 26.0, "nav-l");
         let r = c.hit(385.0, arrow_y-13.0, 26.0, 26.0, "nav-r");
         let (lh, lp) = c.hover_t(&l);
@@ -2867,6 +2878,8 @@ impl App {
             5 => self.page_mail(c, env, cmds),
             6 => self.page_quota(c),
             8 => self.page_weather(c,env,cmds),
+            BIRTHDAY_PAGE => self.page_birthday(c),
+            READER_PAGE => self.page_reader(c),
             CALENDAR_PAGE => self.page_calendar(c,env),
             _ => self.page_settings(c),
         }
@@ -3217,5 +3230,12 @@ impl App {
             self.cancel_edit();
             if added {self.open_task_reminder(0);}
         }
+    }
+}
+
+impl App {
+    /// 在岛底部显示一条提示（供其它模块使用）。
+    pub(crate) fn show_toast(&mut self, message: impl Into<String>) {
+        self.toast = Some((message.into(), self.t));
     }
 }
