@@ -1990,13 +1990,12 @@ impl App {
         ui.label(egui::RichText::new("点岛上那行会启动 Edge/Chrome 的应用窗口（无地址栏）打开这个 HTML 文件。")
             .size(12.0).color(settings_color(&ctx, Color32::from_gray(180), Color32::from_gray(75))));
         settings_label(ui, "阅读器 HTML 路径");
-        let mut text = if self.settings.reader_html.trim().is_empty() {
-            crate::reader::DEFAULT_HTML.to_string()
-        } else {
-            self.settings.reader_html.clone()
-        };
+        let mut text = self.settings.reader_html.clone();
         settings_card(ui, |ui| {
-            ui.add_sized([ui.available_width(), 26.0], egui::TextEdit::singleline(&mut text));
+            ui.add_sized(
+                [ui.available_width(), 26.0],
+                egui::TextEdit::singleline(&mut text).hint_text("留空则用程序目录的 reader.html"),
+            );
         });
         let trimmed = text.trim().to_string();
         if trimmed != self.settings.reader_html {

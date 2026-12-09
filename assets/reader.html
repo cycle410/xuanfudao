@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的阅读</title>
+<style>
+  :root {
+    --bg: #f7f7f8; --card: #ffffff; --fg: #1c1c1e; --sub: #6b6b70;
+    --line: #e4e4e7; --accent: #3478f6;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #131315; --card: #1c1c1f; --fg: #ededf0; --sub: #8e8e93;
+      --line: #2c2c31; --accent: #5b9dff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 24px 24px; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 "Segoe UI", "Microsoft YaHei", system-ui, sans-serif;
+  }
+  main { max-width: 720px; margin: 0 auto; }
+  h1 { margin: 0 0 4px; font-size: 26px; letter-spacing: .5px; }
+  .sub { margin: 0 0 24px; color: var(--sub); font-size: 13px; }
+  form {
+    display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;
+  }
+  input {
+    flex: 1 1 160px; min-width: 0; padding: 9px 12px; font-size: 14px;
+    color: var(--fg); background: var(--card); border: 1px solid var(--line);
+    border-radius: 9px; outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    padding: 9px 16px; font-size: 14px; color: #fff; background: var(--accent);
+    border: 0; border-radius: 9px; cursor: pointer;
+  }
+  button:hover { filter: brightness(1.08); }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li {
+    display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+    margin-bottom: 8px; background: var(--card); border: 1px solid var(--line);
+    border-radius: 11px;
+  }
+  li a {
+    flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; color: var(--fg); text-decoration: none;
+  }
+  li a:hover { color: var(--accent); }
+  li .del {
+    flex: none; padding: 4px 8px; font-size: 12px; color: var(--sub);
+    background: transparent; border: 1px solid var(--line); border-radius: 7px;
+  }
+  .empty { color: var(--sub); font-size: 13px; text-align: center; padding: 28px 0; }
+  footer { margin-top: 28px; color: var(--sub); font-size: 12px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>我的阅读</h1>
+  <p class="sub">这是随程序附带的空白示例页，书名只保存在本机浏览器里，不会上传。</p>
+
+  <form id="add">
+    <input id="title" placeholder="书名" autocomplete="off" required>
+    <input id="url" placeholder="链接，例如 https://example.com/book" autocomplete="off">
+    <button type="submit">添加</button>
+  </form>
+
+  <ul id="list"></ul>
+  <p class="empty" id="empty">还没有添加书籍，在上面记一本试试。</p>
+
+  <footer>卸载或更换浏览器会清空这里的列表；想长期保存可以把页面复制到别的目录自己维护。</footer>
+</main>
+
+<script>
+  var KEY = 'xuanfudao.reader.books';
+  var list = document.getElementById('list');
+  var empty = document.getElementById('empty');
+  var books = [];
+
+  try { books = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { books = []; }
+
+  function save() { localStorage.setItem(KEY, JSON.stringify(books)); }
+
+  function render() {
+    list.innerHTML = '';
+    empty.style.display = books.length ? 'none' : 'block';
+    books.forEach(function (book, index) {
+      var li = document.createElement('li');
+      var a = document.createElement('a');
+      a.textContent = book.title;
+      a.href = book.url || '#';
+      if (book.url) { a.target = '_blank'; a.rel = 'noreferrer'; }
+      else { a.addEventListener('click', function (e) { e.preventDefault(); }); }
+
+      var del = document.createElement('button');
+      del.className = 'del';
+      del.textContent = '删除';
+      del.addEventListener('click', function () {
+        books.splice(index, 1);
+        save();
+        render();
+      });
+
+      li.appendChild(a);
+      li.appendChild(del);
+      list.appendChild(li);
+    });
+  }
+
+  document.getElementById('add').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var title = document.getElementById('title');
+    var url = document.getElementById('url');
+    if (!title.value.trim()) { return; }
+    books.unshift({ title: title.value.trim(), url: url.value.trim() });
+    save();
+    render();
+    title.value = '';
+    url.value = '';
+    title.focus();
+  });
+
+  render();
+</script>
+</body>
+</html>

@@ -42,6 +42,8 @@ try {
     @('LICENSE','THIRD_PARTY_NOTICES.txt') | ForEach-Object {
         Copy-Item -LiteralPath (Join-Path $projectRoot $_) -Destination $stagingDirectory -Recurse
     }
+    # 空白示例阅读器：与 exe 同目录，首次打开即可用
+    Copy-Item -LiteralPath (Join-Path $projectRoot 'assets\reader.html') -Destination (Join-Path $stagingDirectory 'reader.html')
     $setup = Join-Path $outputDirectory "Xuanfudao-Setup-v$version-x64.exe"
     & $NsisCompiler /V2 /WX "/DAPP_VERSION=$version" "/DPROJECT_DIR=$projectRoot" "/DSOURCE_EXE=$($binary.FullName)" "/DOUTPUT_FILE=$setup" (Join-Path $projectRoot 'installer\setup.nsi')
     if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }

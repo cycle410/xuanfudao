@@ -8,17 +8,36 @@
 
 use std::path::{Path, PathBuf};
 
-/// 没配置路径时默认打开的阅读器。
-pub const DEFAULT_HTML: &str = r"D:\Desktop\图书\阅读.html";
+/// 随包附带的空白示例阅读器文件名，放在程序目录下。
+pub const HTML_NAME: &str = "reader.html";
+
+/// 程序所在目录（便携版把 reader.html 放在这里）。
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
+}
 
 /// 解析出实际要打开的 HTML 路径。
+///
+/// 顺序：设置里的路径 → 程序目录的 `reader.html` → `%APPDATA%\Xuanfudao\reader.html`。
+/// 都没有时返回程序目录的候选路径，供界面提示「找不到」。
 pub fn html_path(configured: &str) -> PathBuf {
     let raw = configured.trim();
-    if raw.is_empty() {
-        PathBuf::from(DEFAULT_HTML)
-    } else {
-        PathBuf::from(raw)
+    if !raw.is_empty() {
+        return PathBuf::from(raw);
     }
+    let beside = exe_dir().map(|dir| dir.join(HTML_NAME));
+    if let Some(path) = beside.as_ref() {
+        if path.is_file() {
+            return path.clone();
+        }
+    }
+    if let Some(roaming) = std::env::var_os("APPDATA") {
+        let path = PathBuf::from(roaming).join("Xuanfudao").join(HTML_NAME);
+        if path.is_file() {
+            return path;
+        }
+    }
+    beside.unwrap_or_else(|| PathBuf::from(HTML_NAME))
 }
 
 /// 文件是否存在（岛上据此提示"找不到阅读器"）。
@@ -196,9 +215,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn empty_setting_falls_back_to_default() {
-        assert_eq!(html_path(""), PathBuf::from(DEFAULT_HTML));
-        assert_eq!(html_path("  "), PathBuf::from(DEFAULT_HTML));
+    fn empty_setting_falls_back_to_reader_html() {
+        // 不再指向固定盘符：空设置必须解析到名为 reader.html 的路径
+        for configured in ["", "  "] {
+            let resolved = html_path(configured);
+            assert_eq!(
+                resolved.file_name(),
+                Some(std::ffi::OsStr::new(HTML_NAME)),
+                "空设置应回退到 {HTML_NAME}，实际 {resolved:?}"
+            );
+        }
     }
 
     #[test]
@@ -226,8 +252,8 @@ mod tests {
     fn file_url_percent_encodes_non_ascii() {
         // 中文路径必须编码，否则 Chrome 会忽略 --app
         assert_eq!(
-            file_url(Path::new(r"D:\Desktop\图书\阅读.html")),
-            "file:///D:/Desktop/%E5%9B%BE%E4%B9%A6/%E9%98%85%E8%AF%BB.html"
+            file_url(Path::new(r"D:\Books\藏书.html")),
+            "file:///D:/Books/%E8%97%8F%E4%B9%A6.html"
         );
         // 纯 ASCII 路径保持原样
         assert_eq!(
