@@ -1,6 +1,6 @@
 [package]
 name = "xuanfudao"
-version = "0.1.1"
+version = "0.1.11"
 edition = "2021"
 license = "MIT"
 description = "悬浮岛：Windows 顶部的桌面伙伴与信息岛"
